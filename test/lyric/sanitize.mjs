@@ -26,6 +26,8 @@ const {
   sanitizeLyricText,
   stripLeadingMetadata,
   isMetadataLine,
+  isCreditShaped,
+  isTitleLine,
   parseLyricLine,
   normalizeLyricText,
   inspectLyricText,
@@ -107,11 +109,11 @@ check('带前缀的工种（同期录音师 / 钢琴演奏 / 人声编辑）都�
   }
 })
 
-check('45 秒之后出现的「曲：」不删除（那位置不可能是制作名单）', () => {
+check('两分钟之后单独出现的「曲：」不删除（那位置不可能是制作名单）', () => {
   const raw = [
     '[00:01.00]第一句歌词',
-    '[01:00.00]曲：马嘉祺', // 1 分钟处，超出扫描窗口
-    '[01:03.00]第三句歌词',
+    '[02:00.00]曲：马嘉祺', // 2 分钟处，超出单行扫描窗口
+    '[02:03.00]第三句歌词',
   ].join('\n')
   const lines = parse(sanitizeLyricText(raw))
   assert.strictEqual(lines.length, 3, `应保留 3 条，实际 ${lines.length}`)
@@ -323,6 +325,86 @@ check('stripLeadingMetadata 返回新数组，不修改入参', () => {
   const out = stripLeadingMetadata(input)
   assert.deepStrictEqual(input, snapshot)
   assert.strictEqual(out.length, 1)
+})
+
+
+console.log('\nE. 结构识别（1.22.42）：白名单漏掉的角色也要删')
+
+check('用户实测的 8 个漏网角色都能被结构识别出来', () => {
+  const raw = [
+    '[00:04.000]录制：Lightroom Studio',
+    '[00:08.000]弦乐编曲：The Benjamin Wright "String" Orchestra',
+    '[00:09.000]弦乐总监：Marc Cargill',
+    '[00:10.000]弦乐录制：Ritesonian Studio (工程师Reggie Dozie)',
+    '[00:11.000]鼓和钢琴：Soulboy',
+    '[00:12.000]电贝斯：Ray Vaughn Covington',
+    '[00:13.000]额外编程：Derrick Sepnio',
+    '[00:14.000]数字编辑：Derrick Sepnio',
+    '[00:15.360]爱一个人或许要慷慨',
+  ].join('\n')
+  const lines = parse(sanitizeLyricText(raw))
+  assert.deepStrictEqual(lines.map(l => l.text), ['爱一个人或许要慷慨'], '制作名单没删干净')
+})
+
+check('结构判定：字段名：内容', () => {
+  for (const t of ['录制：Lightroom Studio', '弦乐总监：Marc Cargill', '鼓和钢琴：Soulboy', '数字编辑：Derrick Sepnio']) {
+    assert.ok(isCreditShaped(t), `未识别：${t}`)
+  }
+  for (const t of ['爱一个人或许要慷慨', '若只想要被爱', '他说：我不知道。', 'http://a.b']) {
+    assert.ok(!isCreditShaped(t), `误判：${t}`)
+  }
+})
+
+check('单独一句对白「他说：我不知道」不会当成制作名单删掉', () => {
+  const raw = [
+    '[00:10.00]他说：我不知道',
+    '[00:14.00]若只想要被爱',
+    '[00:18.00]最后没有了对白',
+  ].join('\n')
+  assert.strictEqual(parse(sanitizeLyricText(raw)).length, 3)
+})
+
+check('真实样本《特别的人》：15 行制作名单 + 标题行全部删除', () => {
+  const raw = fs.readFileSync(path.join(ROOT, 'test/lyric/fixtures/tebie-deren.lrc'), 'utf8')
+  const clean = sanitizeLyricText(raw, { title: '特别的人', artist: '方大同' })
+  const lines = parse(clean)
+  assert.strictEqual(lines.length, 49, `应剩 49 句，实际 ${lines.length}`)
+  assert.strictEqual(lines[0].text, '爱一个人或许要慷慨')
+  assert.strictEqual(lines[0].time, 15360)
+  for (const bad of ['作词', '录制', '弦乐编曲', '弦乐总监', '弦乐录制', '鼓和钢琴', '电贝斯', '额外编程', '数字编辑', '特别的人 - 方大同']) {
+    assert.ok(!clean.includes(bad), `残留：${bad}`)
+  }
+})
+
+check('真实样本播放到 12 秒：当前行是第一句歌词，不是制作名单', () => {
+  const raw = fs.readFileSync(path.join(ROOT, 'test/lyric/fixtures/tebie-deren.lrc'), 'utf8')
+  const clean = sanitizeLyricText(raw, { title: '特别的人', artist: '方大同' })
+  // 15.36 秒之前解析器停在第一行上，也必须是歌词而不是制作名单
+  assert.strictEqual(playTo(clean, 12000).text, '爱一个人或许要慷慨')
+  assert.strictEqual(playTo(clean, 15500).text, '爱一个人或许要慷慨')
+})
+
+check('标题行只在开头 10 秒内删除', () => {
+  const meta = { title: '特别的人', artist: '方大同' }
+  assert.ok(isTitleLine('特别的人 - 方大同', meta))
+  assert.ok(isTitleLine('特别的人', meta))
+  assert.ok(!isTitleLine('爱一个人或许要慷慨', meta))
+  const raw = [
+    '[00:00.00]特别的人 - 方大同',
+    '[00:20.00]特别的人 - 方大同',
+  ].join('\n')
+  // 第二句在 20 秒，超出标题扫描窗口，必须保留
+  assert.deepStrictEqual(parse(sanitizeLyricText(raw, meta)).map(l => l.text), ['特别的人 - 方大同'])
+})
+
+check('重复行判定窗口 2 秒：2 秒内的重复合并，30 秒后的副歌保留', () => {
+  const raw = [
+    '[00:10.00]我们是对方特别的人',
+    '[00:11.50]我们是对方特别的人',
+    '[01:08.00]我们是对方特别的人',
+  ].join('\n')
+  const lines = parse(sanitizeLyricText(raw))
+  assert.deepStrictEqual(lines.map(l => l.time), [10000, 68000])
 })
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`)

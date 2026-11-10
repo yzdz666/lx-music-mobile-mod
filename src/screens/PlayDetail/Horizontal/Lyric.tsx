@@ -8,8 +8,7 @@ import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { AnimatedColorText } from '@/components/common/Text'
 import WordLyricText from '@/components/common/WordLyricText'
-import type { WordLyricLine } from '@/utils/wordLyric'
-import { findWordLine } from '@/utils/wordLyric'
+import { matchWordLine, type WordLyricLine } from '@/utils/wordLyric'
 import { setSpText } from '@/utils/pixelRatio'
 import playerState from '@/store/player/state'
 import { scrollTo } from '@/utils/scroll'
@@ -89,12 +88,10 @@ const LrcLine = memo(({ line, lineNum, activeLine, wordLine, onLayout }: LinePro
       }
     </View>
   )
-}, (prevProps, nextProps) => {
-  return prevProps.line === nextProps.line &&
-    prevProps.wordLine === nextProps.wordLine &&
-    prevProps.activeLine != nextProps.lineNum &&
-    nextProps.activeLine != nextProps.lineNum
 })
+// 用默认的浅比较：line / lineNum / activeLine / wordLine 任何一个变了都必须重渲染。
+// 自定义 comparator 会在「行号变了但行对象没变」等情况下错误地返回 true，
+// 导致某一行保留着上一次的文本与高亮状态。
 
 export default () => {
   const lyricLines = useLrcSet()
@@ -107,17 +104,7 @@ export default () => {
    * 时间又刚好落在 ±400ms 容差内，就会把上一首（或上一段）的逐字贴到这一句上，
    * 表现为歌词串行、叠字、句子内容对不上。
    */
-  const wordLineFor = (item: Line) => {
-    const wl = findWordLine(wordLines, item.time)
-    if (!wl) return
-    const a = wl.text.replace(/\s/g, '')
-    const b = item.text.replace(/\s/g, '')
-    if (!a || !b) return
-    if (a === b) return wl
-    // 标点、异体字允许有出入，长度差太远就判定为串行
-    if (Math.abs(a.length - b.length) > Math.max(2, b.length / 3)) return
-    return wl
-  }
+  const wordLineFor = (item: Line) => matchWordLine(wordLines, item.time, item.text)
   const { line: lrcLine } = useLrcPlay()
   // 同竖屏：逐字数据的最后一个字可能跨过下一行，宽限一下让最后一段唱完
   const [graceLine, setGraceLine] = useState(-1)
@@ -361,7 +348,7 @@ export default () => {
       <LrcLine line={item} lineNum={index} activeLine={activeLine} wordLine={wordLineFor(item)} onLayout={handleLineLayout} />
     )
   }
-  const getkey: FlatListType['keyExtractor'] = (item, index) => `${index}${item.text}`
+  const getkey: FlatListType['keyExtractor'] = (item, index) => `${item.time}_${index}`
 
   const spaceComponent = useMemo(() => (
     <View style={styles.space} onLayout={handleSpaceLayout}></View>
@@ -372,6 +359,9 @@ export default () => {
       <FlatList
         data={lyricLines}
         renderItem={renderItem}
+        // activeLine 是 renderItem 的闭包变量，不放进 extraData 时
+        // VirtualizedList 会认为数据没变而跳过单元格刷新，高亮会停在上一次的行上
+        extraData={activeLine}
         keyExtractor={getkey}
         style={styles.container}
         ref={flatListRef}

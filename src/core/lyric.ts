@@ -20,9 +20,9 @@ import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { updateNowPlayingTitles } from '@/plugins/player/utils'
 import { publishSystemLyric } from '@/core/player/systemLyric'
-import { hasWordTags, stripWordTags } from '@/utils/wordLyric'
+import { hasWordTags, stripWordTags, filterWordLyric } from '@/utils/wordLyric'
 import { stripLyricPlaceholderLines } from '@/utils/lrcTools'
-import { sanitizeLyricText } from './lyricSanitize'
+import { sanitizeLyricText, parseLyricLine } from './lyricSanitize'
 
 /**
  * init lyric
@@ -49,11 +49,26 @@ const handleSetLyric = async(lyric: string, translation = '', romalrc = '') => {
    *   解析器当成两条 line，界面就是当前句下方紧跟一条一模一样的字。
    * 必须放在解析前，解析器内部的行号才不会与清洗后的数据错位。
    */
-  const cleanLrc = sanitizeLyricText(stripLyricPlaceholderLines(hasWordTags(lyric) ? stripWordTags(lyric) : lyric))
+  const cleanLrc = sanitizeLyricText(stripLyricPlaceholderLines(hasWordTags(lyric) ? stripWordTags(lyric) : lyric), {
+    title: playerState.musicInfo.name,
+    artist: playerState.musicInfo.singer,
+  })
   // `//` 是音源给的「本行无翻译 / 无音译」占位符，不清掉就会在每行歌词下面多出一行斜杠
   const cleanTranslation = sanitizeLyricText(stripLyricPlaceholderLines(translation), { dedupe: false })
   const cleanRoma = sanitizeLyricText(stripLyricPlaceholderLines(romalrc), { dedupe: false })
-  const wordSource = lxlyric ?? (inlineWord ? lyric : undefined)
+  let wordSource = lxlyric ?? (inlineWord ? lyric : undefined)
+  /**
+   * 逐字歌词是在清洗前按「原始 LRC」生成的（buildLyricInfo 在拿到歌词时就做了自动打轴），
+   * 所以它里面还带着被删掉的制作名单。两套数据行数对不上时，靠时间就近匹配会串行：
+   * 屏幕上某一行会显示成另一句的词，而且只有头几个字是红的。
+   *
+   * 这里按清洗后仍然存在的行时间做一次交集，保证逐字行与正文行是同一批。
+   */
+  if (wordSource) {
+    const keptTimes = cleanLrc.split(/\r\n|\n|\r/).map(line => parseLyricLine(line).times[0])
+      .filter(time => time != null)
+    wordSource = filterWordLyric(wordSource, keptTimes)
+  }
   // 切歌瞬间可能有两首歌的歌词回调交错（上一首的请求晚到），记录发起时的歌曲，
   // 后续异步步骤发现歌曲已变就直接丢弃，避免旧歌词覆盖新歌
   const musicId = playerState.musicInfo.id

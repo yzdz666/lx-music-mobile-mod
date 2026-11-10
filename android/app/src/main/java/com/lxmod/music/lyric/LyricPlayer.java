@@ -341,6 +341,24 @@ public class LyricPlayer {
         if (tokens.isEmpty()) continue;
 
         int lineTime = (int) targetLine.get("time");
+        /**
+         * 整行统一判断逐字时间戳是「相对行首」还是「绝对时间」。
+         *
+         * 原来是逐 token 判断 `if (start < lineTime) start += lineTime`：一行如果从第 2 秒
+         * 开始、唱了 12 秒，前几个字的偏移（3000、6000…）大于行时间，就不会被加上行首，
+         * 同一行的时间轴断成两截，逐字唱到一半突然跳到很后面。
+         * 与 JS 端 parseWordLyric 保持同一套规则：只看第一个标签。
+         */
+        Integer firstTagStart = null;
+        for (Object[] tk : tokens) {
+          if (!(Boolean) tk[0]) continue;
+          firstTagStart = (Integer) tk[2];
+          break;
+        }
+        boolean isAbsoluteTime = firstTagStart != null && lineTime > 0
+          && (firstTagStart >= 1000 || Math.abs(firstTagStart - lineTime) <= 300);
+        int timeBase = isAbsoluteTime ? 0 : lineTime;
+
         StringBuilder cleanText = new StringBuilder();
         ArrayList<long[]> words = new ArrayList<>();
         Integer pendingStart = null, pendingDur = null;
@@ -373,8 +391,7 @@ public class LyricPlayer {
             if (lastWord != null) lastWord[1] += wordText.length();
             continue;
           }
-          // 洛雪格式开始时间相对行首：明显小于行时间时按相对处理
-          if (start < lineTime) start += lineTime;
+          start += timeBase;
           long[] word = { cleanText.length(), cleanText.length() + wordText.length(), start, start + dur };
           cleanText.append(wordText);
           words.add(word);

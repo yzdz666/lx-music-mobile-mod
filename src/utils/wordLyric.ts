@@ -119,6 +119,98 @@ export const findWordLine = (lines: WordLyricLine[], time: number, tolerance = 4
   return Math.abs(target.time - time) <= tolerance ? target : undefined
 }
 
+/** 比较用：去掉空白与标点，避免两套稿子因为标点写法不同被判成「不是同一句」 */
+export const normalizeWordText = (text: string) => text
+  .replace(/[\s\u3000]/g, '')
+  .replace(/[，。！？、,.!?~～…—－·"'“”‘’()（）\u005B\u005D【】《》<>「」『』:：]/g, '')
+  .toLowerCase()
+
+/**
+ * 在主歌词行与逐字行之间做「同一句」匹配。
+ *
+ * 1.22.41 只比长度（差得不多就当同一句），于是切歌 / 清洗掉几行之后，
+ * 会把相邻那句的逐字数据贴到这一行上 —— 屏幕上就是这一行显示着另一句的词，
+ * 且只有前几个字是红的（用户视频里那行「鼓和钢琴：Soulboy」就是被贴上去的）。
+ *
+ * 现在必须文本一致：规范化后完全相同，或只差一个字符且互为子串。
+ * 对不上宁可整行渲染，也绝不显示错的句子。
+ */
+export const matchWordLine = (lines: WordLyricLine[], time: number, text: string, tolerance = 400): WordLyricLine | undefined => {
+  const wl = findWordLine(lines, time, tolerance)
+  if (!wl) return
+  const a = normalizeWordText(wl.text)
+  const b = normalizeWordText(text)
+  if (!a || !b) return
+  if (a === b) return wl
+  if (Math.abs(a.length - b.length) <= 1 && (a.includes(b) || b.includes(a))) return wl
+}
+
+/**
+ * 把逐字行按「已唱 / 未唱」切成两段文本。
+ *
+ * 用单个 Text + 两段嵌套 Text 渲染，行内换行、基线、字距全部交给系统排版，
+ * 不会再出现「某个字单独偏移」「长句冲出屏幕」这类 flex 布局问题。
+ *
+ * @returns index 当前字下标（等于 units.length 表示整行已唱完）
+ */
+export const splitWordLine = (units: WordLyricUnit[], now: number): { index: number, sung: string, rest: string } => {
+  if (!units.length) return { index: -1, sung: '', rest: '' }
+  let lastEnd = 0
+  for (const unit of units) {
+    if (unit.duration > 0) lastEnd = Math.max(lastEnd, unit.time + unit.duration)
+  }
+  if (now >= lastEnd) {
+    return { index: units.length, sung: units.map(u => u.text).join(''), rest: '' }
+  }
+  let index = -1
+  for (let i = 0; i < units.length; i++) {
+    if (units[i].time <= now) index = i
+    else break
+  }
+  return {
+    index,
+    sung: index < 0 ? '' : units.slice(0, index + 1).map(u => u.text).join(''),
+    rest: units.slice(index + 1).map(u => u.text).join(''),
+  }
+}
+
+/**
+ * 只保留「清洗后的主歌词里仍然存在」的逐字行。
+ *
+ * 逐字时间轴是在清洗前按原始 LRC 生成的（buildLyricInfo），里面还带着
+ * 被删掉的制作名单。两套数据的行数/行号对不上时，靠时间就近匹配就会串行。
+ * 这里按行开始时间做一次交集，保证逐字行集合与正文行集合完全一致。
+ *
+ * @param raw 逐字歌词原文
+ * @param times 清洗后主歌词的全部行时间（升序）
+ * @param tolerance 允许的时间误差（两套稿子的时间戳常有几十毫秒出入）
+ */
+export const filterWordLyric = (raw: string | null | undefined, times: number[], tolerance = 300): string => {
+  if (!raw) return ''
+  if (!times.length) return raw
+  const sorted = times.slice().sort((a, b) => a - b)
+  const near = (t: number) => {
+    let lo = 0
+    let hi = sorted.length - 1
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1
+      const diff = sorted[mid] - t
+      if (Math.abs(diff) <= tolerance) return true
+      if (diff < 0) lo = mid + 1
+      else hi = mid - 1
+    }
+    return false
+  }
+  const out: string[] = []
+  for (const line of raw.split(/\r\n|\n|\r/)) {
+    const m = TIME_TAG.exec(line.trim())
+    if (!m) continue
+    if (!near(tagToMs(m))) continue
+    out.push(line)
+  }
+  return out.length ? out.join('\n') : raw
+}
+
 // CJK 汉字 / 假名 / 谚文 / 全角标点 / CJK 标点：这些按字独立成单元
 const CJK_RXP = /[\u2E80-\u9FFF\u3000-\u303F\u3040-\u30FF\uAC00-\uD7AF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFFEF]/
 

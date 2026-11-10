@@ -26,12 +26,47 @@ import {
 import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
 import { tranditionalize } from '@/utils/simplify-chinese-main'
-import { hasWordTags, stripWordTags } from '@/utils/wordLyric'
+import { hasWordTags, stripWordTags, filterWordLyric } from '@/utils/wordLyric'
 import { stripLyricPlaceholderLines } from '@/utils/lrcTools'
+import { sanitizeLyricText, parseLyricLine } from '@/core/lyricSanitize'
 import { getPosition } from '@/plugins/player'
 export {
   onLyricLinePlay,
 } from '@/utils/nativeModules/lyricDesktop'
+
+/**
+ * 组装桌面歌词要用的四份文本。
+ *
+ * 不能直接用 playerState.musicInfo.lrc：那是音源给的**原始**歌词，
+ * 里面带着「录制：Lightroom Studio」「弦乐编曲：…」这类制作名单，
+ * 而 App 内歌词走的是 handleSetLyric 清洗后的版本 —— 两边就出现
+ * 「App 里干净、桌面歌词在滚制作名单」的不一致。这里统一走同一套清洗。
+ */
+const buildDesktopLyricText = () => {
+  const info = playerState.musicInfo
+  const setting = settingState.setting
+  const clean = (raw: string | null | undefined, dedupe = true) => sanitizeLyricText(
+    stripLyricPlaceholderLines(raw ?? ''),
+    { title: info.name, artist: info.singer, dedupe },
+  )
+  let lrc = clean(info.lrc)
+  let tlrc = clean(info.tlrc, false)
+  let rlrc = clean(info.rlrc, false)
+  let wordLyric = info.lxlrc ?? ''
+  if (!wordLyric && hasWordTags(lrc)) wordLyric = lrc
+  if (hasWordTags(lrc)) lrc = stripWordTags(lrc)
+  if (wordLyric) {
+    const keptTimes = lrc.split(/\r\n|\n|\r/).map(line => parseLyricLine(line).times[0])
+      .filter(time => time != null)
+    wordLyric = filterWordLyric(wordLyric, keptTimes)
+  }
+  if (setting['player.isS2t']) {
+    lrc = tranditionalize(lrc)
+    tlrc = tranditionalize(tlrc)
+    if (wordLyric) wordLyric = tranditionalize(wordLyric)
+  }
+  return { lrc, tlrc, rlrc, wordLyric }
+}
 
 export const showDesktopLyric = async() => {
   const setting = settingState.setting
@@ -53,17 +88,7 @@ export const showDesktopLyric = async() => {
     textPositionX: setting['desktopLyric.textPosition.x'],
     textPositionY: setting['desktopLyric.textPosition.y'],
   }).catch(err => { console.log('show desktop lyric failed', err) })
-  let lrc = stripLyricPlaceholderLines(playerState.musicInfo.lrc ?? '')
-  let tlrc = stripLyricPlaceholderLines(playerState.musicInfo.tlrc ?? '')
-  let rlrc = stripLyricPlaceholderLines(playerState.musicInfo.rlrc ?? '')
-  let wordLyric = playerState.musicInfo.lxlrc ?? ''
-  if (setting['player.isS2t']) {
-    lrc = tranditionalize(lrc)
-    tlrc = tranditionalize(tlrc)
-    if (wordLyric) wordLyric = tranditionalize(wordLyric)
-  }
-  if (!wordLyric && hasWordTags(lrc)) wordLyric = lrc
-  if (hasWordTags(lrc)) lrc = stripWordTags(lrc)
+  const { lrc, tlrc, rlrc, wordLyric } = buildDesktopLyricText()
   await setLyric(lrc, tlrc, rlrc, wordLyric)
   // 桌面歌词独立控制翻译显示（设置 → 桌面歌词 → 显示翻译）。
   // 注意这里不能带 `&& !!tlrc`：开关是全局状态，一旦因为「当前这首没有翻译」
@@ -115,17 +140,7 @@ export const onDesktopLyricPositionChange = onPositionChange
 export const showRemoteLyric = async(isSend: boolean) => {
   await setSendLyricTextEvent(isSend)
   if (isSend) {
-    let lrc = stripLyricPlaceholderLines(playerState.musicInfo.lrc ?? '')
-    let tlrc = stripLyricPlaceholderLines(playerState.musicInfo.tlrc ?? '')
-    let rlrc = stripLyricPlaceholderLines(playerState.musicInfo.rlrc ?? '')
-    let wordLyric = playerState.musicInfo.lxlrc ?? ''
-    if (settingState.setting['player.isS2t']) {
-      lrc = tranditionalize(lrc)
-      tlrc = tranditionalize(tlrc)
-      if (wordLyric) wordLyric = tranditionalize(wordLyric)
-    }
-    if (!wordLyric && hasWordTags(lrc)) wordLyric = lrc
-    if (hasWordTags(lrc)) lrc = stripWordTags(lrc)
+    const { lrc, tlrc, rlrc, wordLyric } = buildDesktopLyricText()
     await setLyric(lrc, tlrc, rlrc, wordLyric)
     if (playerState.isPlay && !global.lx.gettingUrlId) {
       void getPosition().then(position => {
