@@ -1,16 +1,42 @@
 {
-  "version": "1.22.41",
-  "versionCode": 146000,
-  "date": "2026-11-10 14:14",
-  "desc": "v1.22.41（原包名版 cn.toside.music.mobile）· 歌词制作名单与重复句修复 / 合并优质源 / 同步带音源与主题\n\n- 歌词「曲：马嘉祺 / 编曲：钱雷 / 同期录音师：…」被当成歌词逐句播放：解析前扫描前 45 秒，命中制作名单的行整行删除，中段同名行不动\n- 同一句歌词重复出现（红字当前句下紧跟一条一模一样的黑字）：相邻两行去掉空白标点后相同且时间差 1 秒内合并成一条；副歌隔几十秒重复保持原样\n- 清洗在解析前执行，App 内歌词 / 桌面歌词 / 通知栏 / 一起听四处同时生效，手机与电脑同一套实现\n- 新增「合并优质源」（设置 → 音乐来源）：逐个切换自定义源探测网易云 / QQ / 酷我 / 酷狗四平台取链速度，按平台路由到最快的源，生成单个合并脚本；阈值可调 500～3000ms，支持结果表格与一键还原\n- 云同步新增自定义音源脚本与自定义主题：换设备不用重新导入，单个脚本超过 2MB 跳过；音源按「名称 + 版本」判重\n- 网页版 /sync 增加音源 / 主题标签页，可看脚本大小、作者、来源、描述与主题配色\n- 测试 142 例全通过（歌词 61、同步 42、记账 25、音源合并 14）\n\n安装：从 1.22.40 覆盖安装即可，数据与同步凭据保留。",
+  "version": "1.22.43",
+  "versionCode": 148000,
+  "date": "2026-12-05 11:02",
+  "desc": "v1.22.43 · 歌词全链路审计修复 / 点歌词跳转\n\n- 逐字歌词整句提前全亮：绝对时间判定误用了「首标签 >= 1000ms」，行首 1.2 秒才开口的歌词被当成绝对时间，整句从第一帧就是全亮的。改为只看「首标签是否贴着行时间」\n- 桌面歌词仍滚制作名单：lrc 本身是逐字格式时，清洗顺序是「先清洗后剥标签」，冒号被标签包围导致 15 行制作名单全部漏网（64 行 vs 正确 49 行）。改为「先剥标签后清洗」\n- 系统歌词 / 灵动岛拿到未过滤逐字稿：不再 fallback 到清洗前的 lxlrc，没有逐字时用清洗后正文自动打轴\n- 空格分走逐字时长：「你好」中间的空格也按一个字分时值，后半句整体滞后。改为按有声字数均分，空格 0 时长\n- 同一句内往回拖进度，逐字高亮不退回：现在检测到时间回退 250ms 以上会允许倒退\n- 正文被清洗光时逐字稿残留：filterWordLyric 收到空行时间列表时返回空串\n- 新增：播放页歌词行可点，点到哪句跳到哪句（竖屏 / 横屏都支持，滑动不误触）\n\n桌面版 1.1.10 同一套修复：逐字模式按正文行裁剪逐字稿、逐字模式不再只看第一行、A2 格式标签不再显示成正文。\n测试 176 例全通过，含全曲 14593 帧逐帧压力测试。",
   "download": {
-    "arm64-v8a": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-origpkg-v1.22.41-arm64-v8a.apk?sharecode=MKPWEVLBUS",
-    "universal": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-origpkg-v1.22.41-universal.apk?sharecode=MKPWEVLBUS",
-    "backscreen": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-v1.22.41-backscreen-arm64-v8a.apk?sharecode=MKPWEVLBUS",
-    "coexist": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-v1.22.41-arm64-v8a.apk?sharecode=MKPWEVLBUS"
+    "arm64-v8a": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-origpkg-v1.22.43-arm64-v8a.apk?sharecode=MKPWEVLBUS",
+    "universal": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-origpkg-v1.22.43-universal.apk?sharecode=MKPWEVLBUS",
+    "backscreen": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-v1.22.43-backscreen-arm64-v8a.apk?sharecode=MKPWEVLBUS",
+    "coexist": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-v1.22.43-arm64-v8a.apk?sharecode=MKPWEVLBUS"
   },
-  "source": "lx-music-mod-src-v1.22.41.zip",
+  "source": "lx-music-mod-src-v1.22.43.zip",
   "history": [
+    {
+      "version": "1.22.42",
+      "versionCode": 147000,
+      "date": "2026-11-10 16:26",
+      "desc": "v1.22.42 · 逐字歌词重写 / 制作名单按结构识别 / 桌面歌词数据统一\n\n- 上一版用「工种白名单」删制作名单，用户视频里滚动的 8 行（录制 / 弦乐编曲 / 弦乐总监 / 弦乐录制 / 鼓和钢琴 / 电贝斯 / 额外编程 / 数字编辑）恰好全在白名单外。这一版改成按结构识别：连续 ≥3 行「短字段名：短内容」且字段名 6 成不重复即整段删除，白名单只作单行补充；单句对白不会被误删\n- 标题行（歌名 / 歌手 / 歌名-歌手）只在开头 10 秒内删除；2 秒内重复句合并，副歌隔段重复保留\n- 清洗覆盖所有出口：App 内歌词、桌面歌词悬浮窗、状态栏/车机歌词、一起听推送。以前桌面歌词直接读原始 lrc，会出现「App 干净、悬浮窗还在滚制作名单」\n- 逐字渲染重写：整行一个 Text + 两段嵌套 Text（已唱主题色 / 未唱 60% 灰），换行与基线交给系统排版，物理上不再错位、不再冲出屏幕；每帧只在当前字变化时更新一次\n- 修掉「串行」：逐字时间轴按清洗后正文行求交集，行匹配从「长度差不多」改成「文本必须一致」，对不上就整行渲染；列表补 extraData 并去掉会跳过刷新的自定义 memo\n- 桌面歌词 Java 端逐字时间基准由逐 token 改为整行统一，与 JS 解析器一致\n- 真实样本《特别的人》回放：15 行制作名单 + 标题行全删，第一句是「爱一个人或许要慷慨」，12 秒当前行正确；167 例测试全通过，歌词相关 86 例（含 18 例逐字 + 9 例 Robolectric 桌面歌词 View）\n\n安装：从 1.22.41 覆盖安装即可，歌单 / 设置 / 登录态全部保留。",
+      "download": {
+        "arm64-v8a": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-origpkg-v1.22.42-arm64-v8a.apk?sharecode=MKPWEVLBUS",
+        "universal": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-origpkg-v1.22.42-universal.apk?sharecode=MKPWEVLBUS",
+        "backscreen": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-v1.22.42-backscreen-arm64-v8a.apk?sharecode=MKPWEVLBUS",
+        "coexist": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-v1.22.42-arm64-v8a.apk?sharecode=MKPWEVLBUS"
+      },
+      "source": "lx-music-mod-src-v1.22.42.zip"
+    },
+    {
+      "version": "1.22.41",
+      "versionCode": 146000,
+      "date": "2026-11-10 14:14",
+      "desc": "v1.22.41（原包名版 cn.toside.music.mobile）· 歌词制作名单与重复句修复 / 合并优质源 / 同步带音源与主题\n\n- 歌词「曲：马嘉祺 / 编曲：钱雷 / 同期录音师：…」被当成歌词逐句播放：解析前扫描前 45 秒，命中制作名单的行整行删除，中段同名行不动\n- 同一句歌词重复出现（红字当前句下紧跟一条一模一样的黑字）：相邻两行去掉空白标点后相同且时间差 1 秒内合并成一条；副歌隔几十秒重复保持原样\n- 清洗在解析前执行，App 内歌词 / 桌面歌词 / 通知栏 / 一起听四处同时生效，手机与电脑同一套实现\n- 新增「合并优质源」（设置 → 音乐来源）：逐个切换自定义源探测网易云 / QQ / 酷我 / 酷狗四平台取链速度，按平台路由到最快的源，生成单个合并脚本；阈值可调 500～3000ms，支持结果表格与一键还原\n- 云同步新增自定义音源脚本与自定义主题：换设备不用重新导入，单个脚本超过 2MB 跳过；音源按「名称 + 版本」判重\n- 网页版 /sync 增加音源 / 主题标签页，可看脚本大小、作者、来源、描述与主题配色\n- 测试 142 例全通过（歌词 61、同步 42、记账 25、音源合并 14）\n\n安装：从 1.22.40 覆盖安装即可，数据与同步凭据保留。",
+      "download": {
+        "arm64-v8a": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-origpkg-v1.22.41-arm64-v8a.apk?sharecode=MKPWEVLBUS",
+        "universal": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-origpkg-v1.22.41-universal.apk?sharecode=MKPWEVLBUS",
+        "backscreen": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-v1.22.41-backscreen-arm64-v8a.apk?sharecode=MKPWEVLBUS",
+        "coexist": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-v1.22.41-arm64-v8a.apk?sharecode=MKPWEVLBUS"
+      },
+      "source": "lx-music-mod-src-v1.22.41.zip"
+    },
     {
       "version": "1.22.40",
       "versionCode": 145000,

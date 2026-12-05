@@ -49,12 +49,20 @@ const buildDesktopLyricText = () => {
     stripLyricPlaceholderLines(raw ?? ''),
     { title: info.name, artist: info.singer, dedupe },
   )
-  let lrc = clean(info.lrc)
+  const rawLrc = info.lrc ?? ''
+  const inlineWord = hasWordTags(rawLrc)
+  /**
+   * 顺序必须是「先剥逐字标签、再清洗」。
+   *
+   * sanitizeLyricText 认的是纯文本形状（「短字段名：短内容」）。逐字格式的行
+   * 长这样：`<0,167>录<167,167>制<334,167>：<501,167>Soulboy`，冒号被标签包围，
+   * 形状判断和关键词都失效 —— 实测《特别的人》制作名单 15 行全部漏网
+   * （清洗后 64 行，正确应为 49 行），桌面歌词会照旧滚制作名单。
+   */
+  let lrc = clean(inlineWord ? stripWordTags(rawLrc) : rawLrc)
   let tlrc = clean(info.tlrc, false)
   let rlrc = clean(info.rlrc, false)
-  let wordLyric = info.lxlrc ?? ''
-  if (!wordLyric && hasWordTags(lrc)) wordLyric = lrc
-  if (hasWordTags(lrc)) lrc = stripWordTags(lrc)
+  let wordLyric = info.lxlrc ?? (inlineWord ? rawLrc : '')
   if (wordLyric) {
     const keptTimes = lrc.split(/\r\n|\n|\r/).map(line => parseLyricLine(line).times[0])
       .filter(time => time != null)

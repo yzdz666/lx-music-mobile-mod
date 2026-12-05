@@ -187,7 +187,14 @@ export const splitWordLine = (units: WordLyricUnit[], now: number): { index: num
  */
 export const filterWordLyric = (raw: string | null | undefined, times: number[], tolerance = 300): string => {
   if (!raw) return ''
-  if (!times.length) return raw
+  /**
+   * 正文一行都不剩（整首都是制作名单 / 占位行）时，逐字稿必须一起清空。
+   *
+   * 以前这里 `return raw`：正文已经空了，逐字行却还留在内存里，而系统歌词
+   * （ColorOS lyricInfo）那条路径会把「有逐字数据」当成有效内容下发，
+   * 灵动岛 / 车机就会滚出制作名单。
+   */
+  if (!times.length) return ''
   const sorted = times.slice().sort((a, b) => a - b)
   const near = (t: number) => {
     let lo = 0
@@ -240,7 +247,16 @@ export const buildWordUnits = (words: WordLyricWord[]): WordLyricUnit[] => {
       continue
     }
 
-    const per = word.duration / chars.length
+    /**
+     * 按「有声字数」均分时值，空格不占时长。
+     *
+     * 以前是 `duration / chars.length` 把空格也算一个字：`<0,1000>你 好`
+     * 里「好」要等到 10667ms 才亮（正确 10500），而且一行里空格越多、
+     * 后半句整体滞后越明显，行尾的字常常来不及亮就被切走。
+     */
+    const voiced = chars.filter(ch => ch != ' ' && ch != '\t').length || 1
+    const per = word.duration / voiced
+    let cursor = word.time
     let buf = ''
     let bufTime = 0
     let bufDuration = 0
@@ -251,10 +267,17 @@ export const buildWordUnits = (words: WordLyricWord[]): WordLyricUnit[] => {
       bufDuration = 0
     }
 
-    for (let i = 0; i < chars.length; i++) {
-      const ch = chars[i]
-      const time = word.time + per * i
-      if (CJK_RXP.test(ch) || ch == ' ' || ch == '\t') {
+    for (const ch of chars) {
+      const isSpace = ch == ' ' || ch == '\t'
+      if (isSpace) {
+        flush()
+        // 空格不发音：duration 为 0 且不推进时间轴，只负责保留原文的空隙
+        units.push({ text: ch, time: cursor, duration: 0 })
+        continue
+      }
+      const time = cursor
+      cursor += per
+      if (CJK_RXP.test(ch)) {
         flush()
         units.push({ text: ch, time, duration: per })
       } else {
@@ -291,6 +314,12 @@ export const parseWordLyric = (raw: string | null | undefined): WordLyricLine[] 
      *
      * 改成整行统一判定：洛雪 `<a,b>` 的第一个字一般从 0 开始（远小于行时间），
      * A2 `<mm:ss.xx>` 的第一个字则贴着行时间。
+     *
+     * 绝对时间的唯一特征是「第一个标签贴着行时间」，**不能**再加
+     * `firstTagStart >= 1000` 这种条件：洛雪相对格式里，一句在行首之后
+     * 1.2 秒才开口的歌词（前奏 / 间奏后的第一句）首标签就是 1200，
+     * 会被误判成绝对时间，整行时间轴落到 1.2~1.6 秒。播放到这一行时
+     * 早就满足 `now >= lastEnd`，整句从第一帧起就是全亮，逐字动画完全消失。
      */
     let firstTagStart: number | null = null
     for (const token of tokens) {
@@ -301,7 +330,7 @@ export const parseWordLyric = (raw: string | null | undefined): WordLyricLine[] 
     }
     const isAbsoluteTime = firstTagStart != null &&
       lineTime > 0 &&
-      (firstTagStart >= 1000 || Math.abs(firstTagStart - lineTime) <= 300)
+      Math.abs(firstTagStart - lineTime) <= 300
     const timeBase = isAbsoluteTime ? 0 : lineTime
 
     const words: WordLyricWord[] = []

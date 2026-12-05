@@ -75,7 +75,11 @@ export const publishSystemLyric = (lyric: string, translation = '', wordLyric?: 
   const payload = buildLyricInfoJson({
     lyric,
     translation,
-    wordLyric: wordLyric ?? playerState.musicInfo.lxlrc ?? undefined,
+    // 只接受调用方传入的「已按清洗后正文行过滤」的逐字稿。
+    // 不要 fallback 到 playerState.musicInfo.lxlrc：那是清洗前的原始逐字稿，
+    // 里面带着制作名单，系统歌词 / 灵动岛 / 车机会把它当歌词滚出来。
+    // 没有逐字稿时 autoWordLyric 会用清洗后的正文自动打轴，结果只会更干净。
+    wordLyric: wordLyric && wordLyric.length > 0 ? wordLyric : undefined,
     autoWordLyric: true,
     meta: getTrackMeta(),
     generation: sessionGeneration,

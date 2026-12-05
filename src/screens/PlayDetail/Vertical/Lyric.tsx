@@ -1,5 +1,5 @@
 import { memo, useMemo, useEffect, useRef, useState, useCallback } from 'react'
-import { View, FlatList, type FlatListProps, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native'
+import { View, FlatList, Pressable, type FlatListProps, type LayoutChangeEvent, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native'
 // import { useLayout } from '@/utils/hooks'
 import { type Line, useLrcPlay, useLrcSet, useWordLyricLines } from '@/plugins/lyric'
 import { createStyle } from '@/utils/tools'
@@ -66,8 +66,10 @@ interface LineProps {
   activeLine: number
   wordLine?: WordLyricLine
   onLayout: (lineNum: number, height: number, width: number) => void
+  /** 点击整行跳到这一句（毫秒） */
+  onPress: (time: number) => void
 }
-const LrcLine = memo(({ line, lineNum, activeLine, wordLine, onLayout }: LineProps) => {
+const LrcLine = memo(({ line, lineNum, activeLine, wordLine, onLayout, onPress }: LineProps) => {
   const theme = useTheme()
   const lrcFontSize = useSettingValue('playDetail.vertical.style.lrcFontSize')
   const textAlign = useSettingValue('playDetail.style.align')
@@ -94,8 +96,16 @@ const LrcLine = memo(({ line, lineNum, activeLine, wordLine, onLayout }: LinePro
 
   // textBreakStrategy="simple" 用于解决某些设备上字体被截断的问题
   // https://stackoverflow.com/a/72822360
+  // 整行可点：点到哪一句就跳到哪一句（含译文区域）。
+  // 用 Pressable 而不是给 Text 加 onPress：译文、逐字行、普通行三种结构都能覆盖，
+  // 且在 FlatList 里滑动超过阈值时 Pressable 会自动取消，不会误触。
   return (
-    <View style={styles.line} onLayout={handleLayout}>
+    <Pressable
+      style={styles.line}
+      onLayout={handleLayout}
+      onPress={() => { onPress(line.time) }}
+      android_ripple={{ color: 'rgba(128,128,128,0.12)' }}
+    >
       {
         activeLine == lineNum && wordLine
           ? (
@@ -127,7 +137,7 @@ const LrcLine = memo(({ line, lineNum, activeLine, wordLine, onLayout }: LinePro
           }} textBreakStrategy="simple" key={index} color={colors[1]} opacity={colors[2]} size={size * 0.8} duration={220}>{lrc}</AnimatedColorText>)
         })
       }
-    </View>
+    </Pressable>
   )
 })
 // 用默认的浅比较：line / lineNum / activeLine / wordLine 任何一个变了都必须重渲染。
@@ -403,9 +413,19 @@ export default () => {
     global.app_event.setProgress(time)
   }, [])
 
+  /**
+   * 点击歌词行跳转。
+   *
+   * 行的 line.time 是毫秒，播放器接口收秒（与 ProgressBar / PlayLine 一致）。
+   * 点击当前行等于把这一句从头再唱一遍，符合直觉。
+   */
+  const handlePressLine = useCallback((time: number) => {
+    global.app_event.setProgress(time / 1000)
+  }, [])
+
   const renderItem: FlatListType['renderItem'] = ({ item, index }) => {
     return (
-      <LrcLine line={item} lineNum={index} activeLine={activeLine} wordLine={wordLineFor(item)} onLayout={handleLineLayout} />
+      <LrcLine line={item} lineNum={index} activeLine={activeLine} wordLine={wordLineFor(item)} onLayout={handleLineLayout} onPress={handlePressLine} />
     )
   }
   const getkey: FlatListType['keyExtractor'] = (item, index) => `${item.time}_${index}`

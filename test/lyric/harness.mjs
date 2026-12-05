@@ -134,12 +134,21 @@ setClock(null)
   const sanitizeTarget = path.join(os.tmpdir(), `lxlyric-sanitize-${process.pid}.mjs`)
   fs.copyFileSync(sanitizeSource, sanitizeTarget)
 
+  // 逐字工具（hasWordTags / stripWordTags / filterWordLyric / lineTimes）同样是
+  // 无扩展名的相对 import，复制成 .mjs 后换成绝对路径
+  const wordSource = path.join(DESKTOP_ROOT, 'src/common/utils/lyric-font-player/wordLyric.js')
+  const wordTarget = path.join(os.tmpdir(), `lxlyric-word-${process.pid}.mjs`)
+  fs.copyFileSync(wordSource, wordTarget)
+
   const patched = source.replace(
     "import { getNow, TimeoutTools } from './utils'",
     `import { getNow, TimeoutTools, setClock } from ${JSON.stringify(pathToFileURL(stubPath).href)}`,
   ).replace(
     "from './lyricSanitize'",
     `from ${JSON.stringify(pathToFileURL(sanitizeTarget).href)}`,
+  ).replace(
+    "from './wordLyric'",
+    `from ${JSON.stringify(pathToFileURL(wordTarget).href)}`,
   )
   const target = path.join(os.tmpdir(), `lxlyric-line-${process.pid}-${Date.now()}.mjs`)
   fs.writeFileSync(target, patched)
@@ -194,10 +203,16 @@ export function mirrorJavaParser(lyric, extendedLyrics = []) {
       }
       const parts = timeStr.split(':')
       let hours, minutes, seconds
-      if (parts.length === 3) [hours, minutes, seconds] = parts
-      else if (parts.length === 2) { hours = '0'; [minutes, seconds] = parts }
-      else if (parts.length === 1) { hours = '0'; minutes = '0'; seconds = parts[0] }
-      else continue
+      if (parts.length === 3) {
+        [hours, minutes, seconds] = parts
+      } else if (parts.length === 2) {
+        hours = '0'
+        ;[minutes, seconds] = parts
+      } else if (parts.length === 1) {
+        hours = '0'
+        minutes = '0'
+        seconds = parts[0]
+      } else continue
       let ms = '0'
       if (seconds.includes('.')) {
         const split = seconds.split('.')

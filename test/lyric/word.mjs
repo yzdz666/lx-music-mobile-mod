@@ -216,6 +216,94 @@ check('真实样本：制作名单的逐字行已被过滤掉', () => {
   assert.strictEqual(wordLines[0].text, '爱一个人或许要慷慨')
 })
 
+console.log('\nF. 1.22.43 修复的边界（防止再犯）')
+
+check('行首相对偏移 1200ms 不再被误判成绝对时间', () => {
+  // 前奏 / 间奏后第一句，行首 1.2 秒才开口。旧判定 firstTagStart>=1000 会把
+  // 整行时间轴落到 1200~1600ms，播放到该行时整句全亮，逐字动画消失。
+  const line = parseWordLyric('[00:30.00]<1200,200>我<1400,200>爱<1600,200>你')[0]
+  assert.strictEqual(line.words[0].time, 31200)
+  const units = buildWordUnits(line.words)
+  const atStart = splitWordLine(units, 30000)
+  assert.strictEqual(atStart.index, -1, '行开始瞬间不应已经唱完')
+  assert.strictEqual(atStart.sung, '')
+  const atSecond = splitWordLine(units, 31300)
+  assert.strictEqual(atSecond.index, 0)
+})
+
+check('真正的绝对时间（首标签贴着行时间）仍然识别正确', () => {
+  const line = parseWordLyric('[00:01.20]<1200,200>我<1400,200>爱')[0]
+  assert.strictEqual(line.words[0].time, 1200)
+  assert.strictEqual(line.words[1].time, 1400)
+})
+
+check('正文一行不剩时，逐字稿必须一起清空', () => {
+  assert.strictEqual(filterWordLyric('[00:01.00]<0,100>制<100,100>作', []), '')
+})
+
+check('空格不占逐字时长，「好」不会晚 167ms 才亮', () => {
+  const line = parseWordLyric('[00:10.00]<0,1000>你 好')[0]
+  const units = buildWordUnits(line.words)
+  const space = units.find(u => u.text === ' ')
+  const hao = units.find(u => u.text === '好')
+  assert.strictEqual(space.duration, 0)
+  assert.ok(Math.abs(hao.time - 10500) < 1, `「好」应在 10500ms，实际 ${hao.time}`)
+  // 整行时长不变：最后一个字刚好在 11000ms 结束
+  assert.ok(Math.abs(space.time + 0 - 10500) < 1)
+})
+
+check('同一行内把进度往回拖，分段能跟着倒退', () => {
+  const units = buildWordUnits(parseWordLyric('[00:10.00]<0,250>一<250,250>二<500,250>三<750,250>四')[0].words)
+  assert.strictEqual(splitWordLine(units, 10760).index, 3)
+  assert.strictEqual(splitWordLine(units, 10260).index, 1)
+  assert.strictEqual(splitWordLine(units, 10000).index, 0)
+})
+
+console.log('\nG. 桌面版 wordLyric（与手机版同一套过滤语义）')
+
+const desktopWordPath = path.join(ROOT, '..', 'lx-music-desktop-mod/src/common/utils/lyric-font-player/wordLyric.js')
+if (fs.existsSync(desktopWordPath)) {
+  const dwTmp = path.join(os.tmpdir(), `desktopWord.${process.pid}.mjs`)
+  fs.copyFileSync(desktopWordPath, dwTmp)
+  const dw = await import(pathToFileURL(dwTmp).href)
+
+  check('逐字稿按清洗后正文行裁剪，制作名单全部消失', () => {
+    const raw = fs.readFileSync(path.join(ROOT, 'test/lyric/fixtures/tebie-deren.lrc'), 'utf8')
+    const word = buildAutoWordLyric(raw)
+    assert.ok(dw.hasWordTags(word))
+    assert.ok(dw.hasLxWordTags(word))
+    // 桌面版顺序：先剥标签，再清洗，再按正文行时间裁剪
+    const plain = sanitizeLyricText(dw.stripWordTags(word), { title: '特别的人', artist: '方大同' })
+    const times = dw.lineTimes(plain)
+    assert.strictEqual(times.length, 49)
+    assert.strictEqual(times[0], 15360)
+    const filtered = dw.filterWordLyric(word, times)
+    assert.strictEqual(filtered.split('\n').filter(Boolean).length, 49)
+    assert.ok(!/录制|鼓和钢琴|电贝斯|数字编辑/.test(dw.stripWordTags(filtered)))
+    assert.ok(filtered.startsWith('[00:15.360]'))
+  })
+
+  check('A2 标签能被剥离（不显示成正文），且不当作可动画的洛雪格式', () => {
+    const a2 = '[00:12.34]我<00:12.34>爱<00:12.56>你'
+    assert.strictEqual(dw.stripWordTags(a2), '[00:12.34]我爱你')
+    assert.ok(!dw.hasLxWordTags(a2), 'A2 不应被当成洛雪逐字格式')
+    assert.ok(dw.hasWordTags(a2))
+  })
+
+  check('正文为空时桌面版同样清空逐字稿', () => {
+    assert.strictEqual(dw.filterWordLyric('[00:01.00]<0,100>制', []), '')
+  })
+
+  check('一行都配不上时保留原文，避免整首歌词被清空', () => {
+    const raw = '[00:01.00]<0,100>甲<100,100>乙'
+    assert.strictEqual(dw.filterWordLyric(raw, [60000]), raw)
+  })
+
+  fs.rmSync(dwTmp, { force: true })
+} else {
+  console.log('  - 跳过：未找到桌面版仓库（仅手机版环境）')
+}
+
 console.log(`\n结果：${pass} 通过，${fail} 失败`)
 if (fail) {
   for (const f of failures) console.error(`\n[${f.name}]\n${f.err.stack}`)

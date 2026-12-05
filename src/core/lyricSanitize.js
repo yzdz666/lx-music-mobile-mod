@@ -138,6 +138,11 @@ export const isMetadataLine = (text) => {
  * - 冒号后 1~90 个字符，且没有句末标点；
  * - 整行不是「http://」这类含协议头的文本。
  */
+export const creditKeyOf = (text) => {
+  const first = text.indexOf('：') >= 0 ? text.indexOf('：') : text.indexOf(':')
+  return first > 0 ? text.slice(0, first).replace(/\s+/g, '') : ''
+}
+
 export const isCreditShaped = (text) => {
   if (!text) return false
   // 冒号只能出现一次，「他说：我不知道：真的」这种更像歌词
@@ -171,7 +176,15 @@ export const findCreditRuns = (lines) => {
   let run = []
   const flush = () => {
     if (run.length >= CREDIT_RUN_MIN) {
-      for (const index of run) drop.add(index)
+      /**
+       * 制作名单的字段名是各不相同的（作词 / 作曲 / 录制 / 弦乐编曲…），
+       * 而「他说：…」这种重复对白字段名都一样。要求至少 6 成字段名不重复，
+       * 避免把连续三句同主语的对白当成制作名单删掉。
+       */
+      const keys = new Set(run.map(index => creditKeyOf(parseLyricLine(lines[index]).text)))
+      if (keys.size >= Math.ceil(run.length * 0.6)) {
+        for (const index of run) drop.add(index)
+      }
     }
     run = []
   }

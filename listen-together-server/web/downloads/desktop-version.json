@@ -1,24 +1,60 @@
 {
   "version": "2.12.6",
-  "modVersion": "1.1.6",
-  "date": "2026-11-10",
-  "desc": "LX Mod 桌面版 v1.1.6（基于 LX Music Desktop 2.12.6）\n\n修复 1.1.5 暴露的三个问题，与手机版 1.22.39 同步：\n1. 云同步报 403：默认同步地址自带 ?sharecode=xxx，拼接口名时接到了整串末尾，网关读到的 sharecode 被污染直接拒。改为接口名插到路径末尾、查询串重建，与手机版同一套逻辑。\n2. 听歌报告播放中不更新：之前只在切歌时结算，一边放歌一边打开报告总是 0。现在播放中每 5 秒落一次账，切歌时按当前播放状态把计时接上，打开报告前先结算在播的那段。\n3. 同一句歌词显示两遍：翻译文件里有与正文完全相同的行，被挂成译文后渲染成正文 + 小字两行，桌面歌词窗口两行直接拼接更明显。解析时按「与正文相同 / 已挂译文相同」跳过，桌面歌词下发前再过滤一遍。\n\n装好后到「设置 → 基本设置 → 音乐 API → 导入」导入音源。",
+  "modVersion": "1.1.10",
+  "date": "2026-12-05",
+  "desc": "LX Mod 桌面版 v1.1.10（基于 LX Music Desktop 2.12.6）· 歌词全链路审计（与手机版 1.22.43 同步）\n\n1. 逐字模式下的制作名单漏网：桌面版把 lxlrc 直接交给 LinePlayer，只做了 sanitizeLyricText。逐字格式的行 `&lt;0,167&gt;录&lt;167,167&gt;制…` 冒号被标签包围，形状判断失效，实测《特别的人》15 行制作名单全留着（64 行 vs 正确 49 行）。现在改为「先剥标签 → 清洗正文 → 按正文行时间裁剪逐字稿」。\n2. 逐字模式只看第一行：`isLineMode` 以前只看 lyricLines[0] 有没有标签，第一行没标签就整首退化成「整行变色」。现在任意一行带洛雪标签就走逐字模式。\n3. A2 增强 LRC 标签显示成正文：剥离标签的正则只认 `<数字,数字>`，`我<00:12.34>爱` 的标签会直接显示出来。现在两种格式都剥离；A2 暂不做逐字动画，但不会再显示标签。\n4. 行首相对偏移 ≥1 秒被误判成绝对时间：整句会提前全亮、没有逐字推进。判定改为只看「首标签是否贴着行时间」。\n\n装好后到「设置 → 基本设置 → 音乐 API → 导入」导入音源。",
   "homepage": "https://af384ee6deb6e09e2.app.workbuddy.host/desktop.html?sharecode=MKPWEVLBUS",
   "repository": "https://github.com/yzdz666/lx-music-desktop-mod",
   "repositoryMobile": "https://github.com/yzdz666/lx-music-mobile-mod",
   "download": {
-    "windowsSetup": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.6-win-x64-Setup.exe?sharecode=MKPWEVLBUS",
-    "windowsGreen": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.6-win-x64-green.7z?sharecode=MKPWEVLBUS",
-    "linux": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.6-linux-x64.tar.gz?sharecode=MKPWEVLBUS",
-    "source": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-desktop-src-v1.1.6.zip?sharecode=MKPWEVLBUS"
+    "windowsSetup": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.10-win-x64-Setup.exe?sharecode=MKPWEVLBUS",
+    "windowsGreen": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.10-win-x64-green.7z?sharecode=MKPWEVLBUS",
+    "linux": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.10-linux-x64.tar.gz?sharecode=MKPWEVLBUS",
+    "source": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-desktop-src-v1.1.10.zip?sharecode=MKPWEVLBUS"
   },
   "downloadMirror": {
-    "windowsSetup": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.6-win-x64-Setup.exe",
-    "windowsGreen": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.6-win-x64-green.7z",
-    "linux": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.6-linux-x64.tar.gz",
-    "source": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/lxmod-desktop-src-v1.1.6.zip"
+    "windowsSetup": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.10-win-x64-Setup.exe",
+    "windowsGreen": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.10-win-x64-green.7z",
+    "linux": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.10-linux-x64.tar.gz",
+    "source": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/lxmod-desktop-src-v1.1.10.zip"
   },
   "history": [
+    {
+      "version": "2.12.6",
+      "modVersion": "1.1.9",
+      "date": "2026-11-10",
+      "desc": "LX Mod 桌面版 v1.1.9（基于 LX Music Desktop 2.12.6）· 与手机版 1.22.42 同步\n\n1. 制作名单不再被当成歌词逐句播放：与手机版同一套 lyricSanitize，按「连续 ≥3 行短字段名：短内容」的结构整段识别删除，白名单只作单行补充；标题行、2 秒内重复句一并处理。清洗在 LinePlayer.setLyric 里完成，传入歌名/歌手，App 内歌词与桌面歌词窗口共用。\n2. 修掉上一版白名单漏掉的角色（录制 / 弦乐编曲 / 弦乐总监 / 弦乐录制 / 鼓和钢琴 / 电贝斯 / 额外编程 / 数字编辑），真实样本《特别的人》15 行制作名单全部删除。\n3. 逐字歌词时间基准与清洗结果对齐，长句不会唱到一半时间轴断成两截。\n\n装好后到「设置 → 基本设置 → 音乐 API → 导入」导入音源。",
+      "download": {
+        "windowsSetup": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.9-win-x64-Setup.exe?sharecode=MKPWEVLBUS",
+        "windowsGreen": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.9-win-x64-green.7z?sharecode=MKPWEVLBUS",
+        "linux": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.9-linux-x64.tar.gz?sharecode=MKPWEVLBUS",
+        "source": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-desktop-src-v1.1.9.zip?sharecode=MKPWEVLBUS"
+      },
+      "downloadMirror": {
+        "windowsSetup": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.9-win-x64-Setup.exe",
+        "windowsGreen": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.9-win-x64-green.7z",
+        "linux": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.9-linux-x64.tar.gz",
+        "source": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/lxmod-desktop-src-v1.1.9.zip"
+      }
+    },
+    {
+      "version": "2.12.6",
+      "modVersion": "1.1.6",
+      "date": "2026-11-10",
+      "desc": "LX Mod 桌面版 v1.1.6（基于 LX Music Desktop 2.12.6）\n\n修复 1.1.5 暴露的三个问题，与手机版 1.22.39 同步：\n1. 云同步报 403：默认同步地址自带 ?sharecode=xxx，拼接口名时接到了整串末尾，网关读到的 sharecode 被污染直接拒。改为接口名插到路径末尾、查询串重建，与手机版同一套逻辑。\n2. 听歌报告播放中不更新：之前只在切歌时结算，一边放歌一边打开报告总是 0。现在播放中每 5 秒落一次账，切歌时按当前播放状态把计时接上，打开报告前先结算在播的那段。\n3. 同一句歌词显示两遍：翻译文件里有与正文完全相同的行，被挂成译文后渲染成正文 + 小字两行，桌面歌词窗口两行直接拼接更明显。解析时按「与正文相同 / 已挂译文相同」跳过，桌面歌词下发前再过滤一遍。\n\n装好后到「设置 → 基本设置 → 音乐 API → 导入」导入音源。",
+      "download": {
+        "windowsSetup": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.6-win-x64-Setup.exe?sharecode=MKPWEVLBUS",
+        "windowsGreen": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.6-win-x64-green.7z?sharecode=MKPWEVLBUS",
+        "linux": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/LXMod-Desktop-v1.1.6-linux-x64.tar.gz?sharecode=MKPWEVLBUS",
+        "source": "https://af384ee6deb6e09e2.app.workbuddy.host/downloads/lxmod-desktop-src-v1.1.6.zip?sharecode=MKPWEVLBUS"
+      },
+      "downloadMirror": {
+        "windowsSetup": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.6-win-x64-Setup.exe",
+        "windowsGreen": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.6-win-x64-green.7z",
+        "linux": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/LXMod-Desktop-v1.1.6-linux-x64.tar.gz",
+        "source": "https://github.com/yzdz666/lx-music-desktop-mod/releases/latest/download/lxmod-desktop-src-v1.1.6.zip"
+      }
+    },
     {
       "version": "2.12.6",
       "modVersion": "1.1.5",

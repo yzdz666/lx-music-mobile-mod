@@ -84,6 +84,8 @@ export default memo(({ wordLine, size, lineHeight, textAlign, activeColor, inact
   const indexRef = useRef(-1)
   // 上一次进度采样的「位置 + 到达时刻」，用来判断音频是不是在缓冲（位置没前进）
   const sampleRef = useRef({ pos: 0, at: 0 })
+  // 上一帧的歌曲时间：用来识别「用户把进度条往回拖」
+  const nowRef = useRef(0)
   const unitsRef = useRef(units)
   unitsRef.current = units
 
@@ -104,6 +106,9 @@ export default memo(({ wordLine, size, lineHeight, textAlign, activeColor, inact
   frameRef.current = (now: number) => {
     const list = unitsRef.current
     if (!list.length) return
+    // 先记下本帧时间，再判断是否比上一帧明显回退（用户把进度条往回拖）
+    const prevNow = nowRef.current
+    nowRef.current = now
 
     /**
      * 行末收尾：最后一个字的时长走完，整行必须处于「全部已唱」。
@@ -133,7 +138,11 @@ export default memo(({ wordLine, size, lineHeight, textAlign, activeColor, inact
     const { index } = splitWordLine(list, now)
     // 逐字只前进，不倒退：进度采样是异步的，时钟一抖动 index 就会往回退一格，
     // 用户看到的是「唱过的字又灭了」。只有换行才由下面的 effect 重置。
+    //
+    // 但「用户把进度条往回拖」必须允许倒退：现在时间比上一帧早 250ms 以上，
+    // 就不是采样抖动，而是真的往回走了，否则同一句里拖回去，后半句仍然全亮。
     if (index > indexRef.current) applyIndex(index)
+    else if (index < indexRef.current && now < prevNow - 250) applyIndex(index)
   }
 
   // 进度事件 → 校准本地时钟
